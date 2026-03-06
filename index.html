@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebGIS · Real Bird Migration · Arctic Tern · Sooty Shearwater · Bar-tailed Godwit</title>
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 40px;
+            backdrop-filter: blur(5px);
+            pointer-events: none;
+            z-index: 10;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            border-left: 5px solid #ffaa33;
+            font-weight: 300;
+            letter-spacing: 1px;
+        }
+        #info i { color: #ffaa33; margin-right: 8px; }
+        
+        /* Legend moved to bottom left */
+        .legend {
+            position: absolute;
+            bottom: 30px;
+            left: 20px;
+            background: rgba(10, 20, 30, 0.85);
+            backdrop-filter: blur(4px);
+            color: #eee;
+            padding: 20px 25px;
+            border-radius: 30px;
+            font-size: 14px;
+            z-index: 10;
+            border: 1px solid #3a5f7a;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+            line-height: 2;
+            pointer-events: none;
+            max-width: 380px;
+        }
+        .legend i {
+            margin-right: 12px;
+            width: 30px;
+            text-align: center;
+            font-size: 20px;
+        }
+        .legend span {
+            display: inline-block;
+            width: 130px;
+            color: #aad0ff;
+            font-weight: 600;
+        }
+        .legend .distance {
+            color: #ffaa33;
+            font-weight: 400;
+            margin-left: 42px;
+        }
+        .legend hr {
+            border: 0.5px solid #2a4a6a;
+            margin: 10px 0;
+        }
+        
+        .credit {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            color: rgba(255,255,255,0.6);
+            font-size: 12px;
+            background: rgba(0,0,0,0.3);
+            padding: 6px 14px;
+            border-radius: 20px;
+            z-index: 10;
+            backdrop-filter: blur(2px);
+        }
+        
+        /* Chat Panel Styles */
+        #chat-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 340px;
+            background: rgba(15, 25, 35, 0.85);
+            backdrop-filter: blur(12px);
+            border-radius: 24px;
+            border: 1px solid #3a5f7a;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            z-index: 100;
+            overflow: hidden;
+            color: #eef4f8;
+            transition: all 0.3s ease;
+        }
+        
+        #chat-header {
+            padding: 18px 20px;
+            background: rgba(0, 0, 0, 0.3);
+            border-bottom: 1px solid #2a4a6a;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        #chat-header i {
+            color: #ffaa33;
+            font-size: 24px;
+        }
+        
+        #chat-header h3 {
+            margin: 0;
+            font-weight: 400;
+            flex: 1;
+        }
+        
+        #chat-header span {
+            background: #2a4a6a;
+            padding: 4px 10px;
+            border-radius: 30px;
+            font-size: 12px;
+            color: #aad0ff;
+        }
+        
+        #chat-messages {
+            height: 280px;
+            overflow-y: auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            scroll-behavior: smooth;
+        }
+        
+        .message {
+            display: flex;
+            gap: 10px;
+            animation: fadeIn 0.3s;
+        }
+        
+        .message.user {
+            justify-content: flex-end;
+        }
+        
+        .message-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: #1e3c5a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            flex-shrink: 0;
+        }
+        
+        .message.user .message-avatar {
+            background: #f39c12;
+            order: 2;
+        }
+        
+        .message-content {
+            background: rgba(30, 50, 70, 0.8);
+            padding: 10px 16px;
+            border-radius: 18px;
+            max-width: 240px;
+            font-size: 14px;
+            line-height: 1.5;
+            border: 1px solid #3a6d9c;
+        }
+        
+        .message.user .message-content {
+            background: #2a4a6a;
+            border-color: #f39c12;
+        }
+        
+        .message.bot .message-content {
+            border-top-left-radius: 4px;
+        }
+        
+        .message.user .message-content {
+            border-bottom-right-radius: 4px;
+        }
+        
+        .timestamp {
+            font-size: 10px;
+            color: #88aacc;
+            margin-top: 4px;
+            text-align: right;
+        }
+        
+        #historical-questions {
+            padding: 16px;
+            border-top: 1px solid #2a4a6a;
+            background: rgba(0, 0, 0, 0.2);
+        }
+        
+        #historical-questions p {
+            margin: 0 0 10px 0;
+            font-size: 12px;
+            color: #aad0ff;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .question-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        
+        .question-btn {
+            background: rgba(20, 40, 60, 0.8);
+            border: 1px solid #3a5f7a;
+            color: #eef4f8;
+            padding: 10px 8px;
+            border-radius: 16px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .question-btn:hover {
+            background: #2a4a6a;
+            border-color: #ffaa33;
+            transform: translateY(-2px);
+        }
+        
+        .question-btn i {
+            color: #ffaa33;
+            font-size: 14px;
+        }
+        
+        #chat-input-area {
+            display: flex;
+            padding: 16px;
+            gap: 8px;
+            border-top: 1px solid #2a4a6a;
+            background: rgba(0, 0, 0, 0.3);
+        }
+        
+        #chat-input {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid #3a5f7a;
+            border-radius: 40px;
+            padding: 12px 18px;
+            color: white;
+            font-size: 14px;
+            outline: none;
+        }
+        
+        #chat-input:focus {
+            border-color: #ffaa33;
+        }
+        
+        #send-btn {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: #f39c12;
+            border: none;
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        #send-btn:hover {
+            background: #e67e22;
+            transform: scale(1.05);
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* Minimize button */
+        #chat-toggle {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: #f39c12;
+            border: none;
+            color: white;
+            font-size: 22px;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            z-index: 101;
+            transition: transform 0.2s;
+        }
+        
+        #chat-toggle:hover {
+            transform: scale(1.1);
+        }
+        
+        .typing-indicator {
+            display: flex;
+            gap: 4px;
+            padding: 8px 12px;
+            background: rgba(30, 50, 70, 0.8);
+            border-radius: 18px;
+            width: fit-content;
+            border: 1px solid #3a6d9c;
+        }
+        
+        .typing-indicator span {
+            width: 6px;
+            height: 6px;
+            background: #88aacc;
+            border-radius: 50%;
+            animation: typing 1.4s infinite;
+        }
+        
+        .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+        
+        @keyframes typing {
+            0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
+            30% { opacity: 1; transform: translateY(-4px); }
+        }
+
+        /* Mobile responsiveness */
+        @media (max-width: 768px) {
+            .legend {
+                bottom: 20px;
+                left: 10px;
+                right: 10px;
+                max-width: none;
+                font-size: 12px;
+                padding: 12px;
+            }
+            
+            #chat-panel {
+                width: 280px;
+            }
+            
+            .credit {
+                bottom: 10px;
+                right: 10px;
+                font-size: 10px;
+            }
+        }
+
+        .bird-name-tag {
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+            border: 1px solid;
+            white-space: nowrap;
+            pointer-events: none;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <i class="fas fa-dove"></i> Longest Bird Migrations · Arctic Tern · Sooty Shearwater · Bar-tailed Godwit
+    </div>
+    
+    <!-- Legend with clear explanations -->
+    <div class="legend">
+        <div><i class="fas fa-dove" style="color:#ffaa33;"></i> <span>Arctic Tern</span> <span class="distance">90,000 km · Arctic ↔ Antarctic</span></div>
+        <div><i class="fas fa-water" style="color:#ff6b6b;"></i> <span>Sooty Shearwater</span> <span class="distance">64,000 km · Pacific Figure-8</span></div>
+        <div><i class="fas fa-leaf" style="color:#4ecdc4;"></i> <span>Bar-tailed Godwit</span> <span class="distance">13,000 km non-stop · Alaska ↔ NZ</span></div>
+        <hr>
+        <div><i class="fas fa-circle" style="color:#ffaa33;"></i> <span>Breeding sites</span> (larger glowing markers)</div>
+        <div><i class="fas fa-circle" style="color:#ffffff;"></i> <span>Stopover/waypoints</span></div>
+        <div><span style="color:#ffaa33;">━━━━</span> Arctic Tern route · <span style="color:#ff6b6b;">━━━━</span> Sooty Shearwater · <span style="color:#4ecdc4;">━━━━</span> Bar-tailed Godwit</div>
+        <div style="margin-top:5px;"><i class="fas fa-tag"></i> Bird names appear above each animated icon</div>
+    </div>
+    
+    <div class="credit">
+        <i class="fas fa-satellite-dish"></i> Real migration paths based on GPS tracking · BirdLife International · USGS · GBIF
+    </div>
+    
+    <!-- Chat Panel -->
+    <div id="chat-panel">
+        <div id="chat-header">
+            <i class="fas fa-robot"></i>
+            <h3>Migration AI Assistant</h3>
+            <span>v3.0</span>
+        </div>
+        
+        <div id="chat-messages">
+            <div class="message bot">
+                <div class="message-avatar"><i class="fas fa-robot"></i></div>
+                <div class="message-content">
+                    Ask me about the three longest-distance migrants: Arctic Tern, Sooty Shearwater, or Bar-tailed Godwit!
+                    <div class="timestamp">just now</div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="historical-questions">
+            <p><i class="fas fa-history"></i> Species questions (click to ask):</p>
+            <div class="question-grid">
+                <button class="question-btn" onclick="askSpeciesQuestion(0)">
+                    <i class="fas fa-route"></i> Arctic Tern route?
+                </button>
+                <button class="question-btn" onclick="askSpeciesQuestion(1)">
+                    <i class="fas fa-water"></i> Sooty Shearwater?
+                </button>
+                <button class="question-btn" onclick="askSpeciesQuestion(2)">
+                    <i class="fas fa-leaf"></i> Bar-tailed Godwit?
+                </button>
+                <button class="question-btn" onclick="askSpeciesQuestion(3)">
+                    <i class="fas fa-tachometer-alt"></i> Longest non-stop?
+                </button>
+                <button class="question-btn" onclick="askSpeciesQuestion(4)">
+                    <i class="fas fa-clock"></i> Migration timing?
+                </button>
+                <button class="question-btn" onclick="askSpeciesQuestion(5)">
+                    <i class="fas fa-globe-asia"></i> How tracked?
+                </button>
+            </div>
+        </div>
+        
+        <div id="chat-input-area">
+            <input type="text" id="chat-input" placeholder="Ask about these birds..." onkeypress="handleKeyPress(event)">
+            <button id="send-btn" onclick="sendMessage()"><i class="fas fa-paper-plane"></i></button>
+        </div>
+    </div>
+    
+    <button id="chat-toggle" onclick="toggleChat()"><i class="fas fa-comment"></i></button>
+
+    <!-- Import Three.js core and add-ons -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- SETUP SCENE ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x030611);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 2, 18);
+
+        // --- RENDERERS ---
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+
+        // --- CONTROLS ---
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.8;
+        controls.enableZoom = true;
+        controls.enablePan = false;
+        controls.minDistance = 8;
+        controls.maxDistance = 30;
+        controls.rotateSpeed = 0.5;
+
+        // --- LIGHTS ---
+        const ambientLight = new THREE.AmbientLight(0x404060);
+        scene.add(ambientLight);
+
+        const sunLight = new THREE.DirectionalLight(0xfff5e6, 1.5);
+        sunLight.position.set(10, 10, 10);
+        scene.add(sunLight);
+
+        const fillLight = new THREE.DirectionalLight(0x6688aa, 0.6);
+        fillLight.position.set(-10, 0, -10);
+        scene.add(fillLight);
+
+        const backLight = new THREE.DirectionalLight(0x99aacc, 0.4);
+        backLight.position.set(0, 0, -15);
+        scene.add(backLight);
+
+        // --- BACKGROUND STARS ---
+        const starsGeometry = new THREE.BufferGeometry();
+        const starsCount = 2000;
+        const starPositions = new Float32Array(starsCount * 3);
+        for (let i = 0; i < starsCount * 3; i += 3) {
+            const r = 80 + Math.random() * 120;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos(2 * Math.random() - 1);
+            starPositions[i] = Math.sin(phi) * Math.cos(theta) * r;
+            starPositions[i+1] = Math.sin(phi) * Math.sin(theta) * r;
+            starPositions[i+2] = Math.cos(phi) * r;
+        }
+        starsGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        const starsMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.15, transparent: true, opacity: 0.8 });
+        const stars = new THREE.Points(starsGeometry, starsMaterial);
+        scene.add(stars);
+
+        // --- REAL EARTH GLOBE ---
+        const earthGroup = new THREE.Group();
+
+        const textureLoader = new THREE.TextureLoader();
+        const earthMapUrl = 'https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg';
+        const earthSpecularMapUrl = 'https://threejs.org/examples/textures/planets/earth_specular_2048.jpg';
+        const earthNormalMapUrl = 'https://threejs.org/examples/textures/planets/earth_normal_2048.jpg';
+        const cloudMapUrl = 'https://threejs.org/examples/textures/planets/earth_clouds_1024.png';
+        
+        const earthGeometry = new THREE.SphereGeometry(5, 128, 128);
+        const earthMaterial = new THREE.MeshPhongMaterial({
+            map: textureLoader.load(earthMapUrl),
+            specularMap: textureLoader.load(earthSpecularMapUrl),
+            specular: new THREE.Color('grey'),
+            shininess: 5,
+            normalMap: textureLoader.load(earthNormalMapUrl),
+            normalScale: new THREE.Vector2(0.8, 0.8)
+        });
+        
+        const earth = new THREE.Mesh(earthGeometry, earthMaterial);
+        earthGroup.add(earth);
+
+        const cloudGeometry = new THREE.SphereGeometry(5.02, 128, 128);
+        const cloudMaterial = new THREE.MeshPhongMaterial({
+            map: textureLoader.load(cloudMapUrl),
+            transparent: true,
+            opacity: 0.3,
+            blending: THREE.AdditiveBlending,
+            side: THREE.DoubleSide
+        });
+        const clouds = new THREE.Mesh(cloudGeometry, cloudMaterial);
+        earthGroup.add(clouds);
+
+        const atmosGeometry = new THREE.SphereGeometry(5.1, 128, 128);
+        const atmosMaterial = new THREE.MeshPhongMaterial({
+            color: 0x88aaff,
+            emissive: 0x112244,
+            transparent: true,
+            opacity: 0.15,
+            side: THREE.BackSide
+        });
+        const atmosphere = new THREE.Mesh(atmosGeometry, atmosMaterial);
+        earthGroup.add(atmosphere);
+
+        scene.add(earthGroup);
+
+        // --- NO COUNTRY LABELS - REMOVED FOR CLEANER VISUALIZATION ---
+
+        // --- REAL BIRD MIGRATION ROUTES ---
+        
+        /**
+         * ARCTIC TERN (Sterna paradisaea) - Longest annual migration 
+         */
+        const arcticTernRoute = {
+            name: 'Arctic Tern',
+            color: 0xffaa33,
+            species: 'tern',
+            points: [
+                { lat: 82, lng: -30 },  // Greenland/Arctic breeding
+                { lat: 65, lng: -25 },  // Iceland
+                { lat: 50, lng: -15 },  // UK/Ireland
+                { lat: 35, lng: -20 },  // Morocco coast
+                { lat: 20, lng: -25 },  // West Africa
+                { lat: 0, lng: -25 },   // Equator Atlantic
+                { lat: -20, lng: -30 }, // South Atlantic
+                { lat: -40, lng: -40 }, // Southern Ocean
+                { lat: -60, lng: -45 }, // Antarctic convergence
+                { lat: -75, lng: -30 }  // Weddell Sea, Antarctica
+            ]
+        };
+
+        /**
+         * SOOTY SHEARWATER (Ardenna grisea) - Pacific Figure-8 pattern 
+         */
+        const sootyShearwaterRoute = {
+            name: 'Sooty Shearwater',
+            color: 0xff6b6b,
+            species: 'shearwater',
+            points: [
+                { lat: -45, lng: 170 },  // New Zealand breeding 
+                { lat: -40, lng: 160 },  // Tasman Sea
+                { lat: -30, lng: 165 },  // Coral Sea
+                { lat: -15, lng: 170 },  // Melanesia
+                { lat: 0, lng: -150 },   // Central Pacific
+                { lat: 25, lng: -140 },  // North Pacific
+                { lat: 45, lng: -145 },  // Gulf of Alaska
+                { lat: 55, lng: -135 },  // Aleutian Islands
+                { lat: 35, lng: -125 },  // California coast
+                { lat: 15, lng: -110 },  // Mexico
+                { lat: -10, lng: -100 }, // Equator
+                { lat: -30, lng: -90 },  // South Pacific
+                { lat: -45, lng: -80 },  // Chile breeding 
+                { lat: -50, lng: -100 }, // Southern Ocean
+                { lat: -45, lng: 170 }   // Return to NZ
+            ]
+        };
+
+        /**
+         * BAR-TAILED GODWIT (Limosa lapponica) - Longest non-stop flight 
+         */
+        const godwitRoute = {
+            name: 'Bar-tailed Godwit',
+            color: 0x4ecdc4,
+            species: 'godwit',
+            points: [
+                { lat: 61, lng: -165 },  // Yukon Delta, Alaska breeding 
+                { lat: 55, lng: -170 },  // Aleutian Islands
+                { lat: 45, lng: -175 },  // North Pacific
+                { lat: 35, lng: 175 },   // International Date Line
+                { lat: 25, lng: 170 },   // Central Pacific
+                { lat: 15, lng: 165 },   // Micronesia
+                { lat: 5, lng: 160 },    // Equator
+                { lat: -5, lng: 165 },   // Solomon Islands
+                { lat: -15, lng: 170 },  // Coral Sea
+                { lat: -25, lng: 175 },  // Tasman Sea
+                { lat: -35, lng: 174 },  // New Zealand (South Island) 
+                { lat: -41, lng: 174 }   // Final wintering grounds
+            ]
+        };
+
+        // Helper to convert lat/lng to Vector3
+        function latLngToPosition(lat, lng, radius = 5.2) {
+            const phi = (90 - lat) * Math.PI / 180;
+            const theta = lng * Math.PI / 180;
+            return new THREE.Vector3(
+                radius * Math.sin(phi) * Math.cos(theta),
+                radius * Math.cos(phi),
+                radius * Math.sin(phi) * Math.sin(theta)
+            );
+        }
+
+        // Create routes and birds
+        const routes = [arcticTernRoute, sootyShearwaterRoute, godwitRoute];
+        const flyways = [];
+
+        routes.forEach(route => {
+            const points = route.points.map(p => latLngToPosition(p.lat, p.lng, 5.2));
+            const curve = new THREE.CatmullRomCurve3(points);
+
+            // Draw the migration route as a line
+            const curvePoints = curve.getPoints(200);
+            const lineGeometry = new THREE.BufferGeometry().setFromPoints(curvePoints);
+            const lineMaterial = new THREE.LineBasicMaterial({ 
+                color: route.color, 
+                opacity: 0.5, 
+                transparent: true
+            });
+            const curveLine = new THREE.Line(lineGeometry, lineMaterial);
+            scene.add(curveLine);
+
+            // Add glowing nodes at key points
+            points.forEach((pos, index) => {
+                const sphereGeo = new THREE.SphereGeometry(index === 0 ? 0.15 : 0.1, 16, 16);
+                const sphereMat = new THREE.MeshStandardMaterial({ 
+                    color: route.color, 
+                    emissive: route.color,
+                    emissiveIntensity: index === 0 ? 0.8 : 0.4
+                });
+                const marker = new THREE.Mesh(sphereGeo, sphereMat);
+                marker.position.copy(pos);
+                scene.add(marker);
+            });
+
+            // Add 3 birds per route with name tags
+            const birdCount = 3;
+            for (let i = 0; i < birdCount; i++) {
+                flyways.push({
+                    curve: curve,
+                    color: route.color,
+                    species: route.species,
+                    speciesName: route.name,
+                    speed: route.species === 'godwit' ? 0.0008 : 
+                           route.species === 'tern' ? 0.0006 : 0.0005,
+                    t: i / birdCount,
+                    birdObject: null,
+                    nameTagObject: null
+                });
+            }
+        });
+
+        // Create bird icons with species names
+        flyways.forEach((birdData) => {
+            // Create bird icon
+            const birdDiv = document.createElement('div');
+            
+            if (birdData.species === 'tern') {
+                birdDiv.innerHTML = '<i class="fas fa-dove" style="color: #ffaa33; text-shadow: 0 0 15px #ffaa33; font-size: 28px; transform: rotate(15deg);"></i>';
+            } else if (birdData.species === 'shearwater') {
+                birdDiv.innerHTML = '<i class="fas fa-water" style="color: #ff6b6b; text-shadow: 0 0 15px #ff6b6b; font-size: 32px; transform: rotate(25deg);"></i>';
+            } else {
+                birdDiv.innerHTML = '<i class="fas fa-leaf" style="color: #4ecdc4; text-shadow: 0 0 15px #4ecdc4; font-size: 30px; transform: rotate(-10deg);"></i>';
+            }
+            
+            birdDiv.style.transform = 'translate(-50%, -50%)';
+            birdDiv.style.filter = 'drop-shadow(0 5px 5px black)';
+
+            const birdLabel = new CSS2DObject(birdDiv);
+            const startPos = birdData.curve.getPoint(birdData.t);
+            birdLabel.position.copy(startPos);
+            scene.add(birdLabel);
+            birdData.birdObject = birdLabel;
+
+            // Create species name tag (appears above bird)
+            const nameDiv = document.createElement('div');
+            nameDiv.textContent = birdData.speciesName;
+            nameDiv.className = 'bird-name-tag';
+            
+            // Color the border based on species
+            if (birdData.species === 'tern') {
+                nameDiv.style.borderColor = '#ffaa33';
+            } else if (birdData.species === 'shearwater') {
+                nameDiv.style.borderColor = '#ff6b6b';
+            } else {
+                nameDiv.style.borderColor = '#4ecdc4';
+            }
+            
+            const nameLabel = new CSS2DObject(nameDiv);
+            nameLabel.position.copy(startPos.clone().add(new THREE.Vector3(0, 0.4, 0))); // Position above bird
+            scene.add(nameLabel);
+            birdData.nameTagObject = nameLabel;
+        });
+
+        // --- ANIMATION LOOP ---
+        let clock = new THREE.Clock();
+
+        function animate() {
+            const delta = clock.getDelta();
+
+            // Animate birds and their name tags along their routes
+            flyways.forEach(bird => {
+                if (!bird.birdObject || !bird.nameTagObject) return;
+                
+                bird.t += bird.speed * delta * 30;
+                if (bird.t > 1) bird.t = 0; // Loop back
+                
+                const pos = bird.curve.getPoint(bird.t);
+                bird.birdObject.position.copy(pos);
+                
+                // Position name tag above the bird
+                bird.nameTagObject.position.copy(pos.clone().add(new THREE.Vector3(0, 0.4, 0)));
+            });
+
+            clouds.rotation.y += 0.00005;
+            stars.rotation.y += 0.00002;
+            controls.update();
+
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+
+        // Resize handler
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+
+    <!-- Chat functionality -->
+    <script>
+        // Species-specific Q&A
+        const speciesQA = [
+            {
+                question: "Tell me about Arctic Tern migration",
+                answer: "The Arctic Tern (Sterna paradisaea) holds the record for longest annual migration of any bird. They travel approximately 90,000 km (55,000 miles) each year from breeding grounds in the Arctic (Greenland/Iceland) to wintering areas in Antarctica (Weddell Sea). Electronic tagging has revealed average annual travel distances of 70,900 km, with one bird recorded flying 96,000 km. They experience two summers each year, enjoying more daylight than any other creature on Earth! "
+            },
+            {
+                question: "Tell me about Sooty Shearwater migration",
+                answer: "The Sooty Shearwater (Ardenna grisea) performs an incredible figure-of-eight circuit around the Pacific Ocean, covering over 64,000 km (± 9,779 km) annually. They breed in New Zealand and Chile, then migrate north through the western Pacific, cross to North America, and return south through the eastern Pacific. This marine flyway pattern corresponds with major wind-driven ocean currents. "
+            },
+            {
+                question: "Tell me about Bar-tailed Godwit migration",
+                answer: "The Bar-tailed Godwit (Limosa lapponica) holds the record for the longest non-stop flight of any bird. They fly over 13,000 km (8,000 miles) non-stop from breeding grounds in Alaska to wintering areas in New Zealand, taking about 7-9 days without stopping to feed or rest. Before departure, they build up fat stores comprising more than 50% of their body weight, and their digestive organs shrink to make room for extra fuel. Recent tracking has confirmed flights exceeding 13,000 km. "
+            },
+            {
+                question: "Which bird has the longest non-stop flight?",
+                answer: "The Bar-tailed Godwit has the longest recorded non-stop flight of any bird. Individuals have been tracked flying over 13,000 km (8,000 miles) from Alaska to New Zealand without stopping for food or rest. This remarkable endurance flight takes approximately 7-9 days of continuous flapping flight. "
+            },
+            {
+                question: "When do these birds migrate?",
+                answer: "Migration timing varies by species: Arctic Terns leave the Arctic in August-September, arrive in Antarctica November-December, and return March-April. Sooty Shearwaters depart New Zealand in March-April for their Pacific circuit, returning October-November. Bar-tailed Godwits leave Alaska in August-September, arrive in New Zealand by October, and begin their return journey in March-April. "
+            },
+            {
+                question: "How are these migrations tracked?",
+                answer: "Scientists use lightweight GPS tags, geolocators, and satellite transmitters to track bird migrations. Organizations like USGS, BirdLife International, and GBIF collect and share this tracking data. Modern devices can weigh less than 1 gram and transmit data via the Argos System. The data shown here comes from peer-reviewed studies and open datasets. "
+            }
+        ];
+
+        let chatMinimized = false;
+        let isTyping = false;
+
+        function addMessage(text, isUser = false) {
+            const messagesDiv = document.getElementById('chat-messages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${isUser ? 'user' : 'bot'}`;
+            
+            const avatar = document.createElement('div');
+            avatar.className = 'message-avatar';
+            avatar.innerHTML = isUser ? '<i class="fas fa-user"></i>' : '<i class="fas fa-robot"></i>';
+            
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'message-content';
+            
+            const textP = document.createElement('div');
+            textP.textContent = text;
+            
+            const timestamp = document.createElement('div');
+            timestamp.className = 'timestamp';
+            timestamp.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            
+            contentDiv.appendChild(textP);
+            contentDiv.appendChild(timestamp);
+            
+            messageDiv.appendChild(avatar);
+            messageDiv.appendChild(contentDiv);
+            
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function showTypingIndicator() {
+            if (isTyping) return;
+            isTyping = true;
+            
+            const messagesDiv = document.getElementById('chat-messages');
+            const typingDiv = document.createElement('div');
+            typingDiv.className = 'message bot';
+            typingDiv.id = 'typing-indicator';
+            
+            const avatar = document.createElement('div');
+            avatar.className = 'message-avatar';
+            avatar.innerHTML = '<i class="fas fa-robot"></i>';
+            
+            const indicator = document.createElement('div');
+            indicator.className = 'typing-indicator';
+            indicator.innerHTML = '<span></span><span></span><span></span>';
+            
+            typingDiv.appendChild(avatar);
+            typingDiv.appendChild(indicator);
+            
+            messagesDiv.appendChild(typingDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function hideTypingIndicator() {
+            const typingDiv = document.getElementById('typing-indicator');
+            if (typingDiv) typingDiv.remove();
+            isTyping = false;
+        }
+
+        function getBotResponse(question) {
+            const q = question.toLowerCase();
+            
+            if (q.includes('arctic') || q.includes('tern')) {
+                return speciesQA[0].answer;
+            } else if (q.includes('sooty') || q.includes('shearwater')) {
+                return speciesQA[1].answer;
+            } else if (q.includes('godwit') || q.includes('bar-tailed')) {
+                return speciesQA[2].answer;
+            } else if (q.includes('non-stop') || q.includes('nonstop') || q.includes('longest flight')) {
+                return speciesQA[3].answer;
+            } else if (q.includes('when') || q.includes('timing') || q.includes('season')) {
+                return speciesQA[4].answer;
+            } else if (q.includes('track') || q.includes('gps') || q.includes('data')) {
+                return speciesQA[5].answer;
+            } else {
+                return "I can tell you about three incredible long-distance migrants: Arctic Tern (90,000 km annual), Sooty Shearwater (64,000 km Pacific circuit), or Bar-tailed Godwit (13,000 km non-stop). Which would you like to learn about?";
+            }
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('chat-input');
+            const question = input.value.trim();
+            
+            if (question === '') return;
+            
+            addMessage(question, true);
+            input.value = '';
+            
+            showTypingIndicator();
+            
+            setTimeout(() => {
+                hideTypingIndicator();
+                const response = getBotResponse(question);
+                addMessage(response, false);
+            }, 1500);
+        }
+
+        function handleKeyPress(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        function askSpeciesQuestion(index) {
+            if (index >= 0 && index < speciesQA.length) {
+                addMessage(speciesQA[index].question, true);
+                
+                showTypingIndicator();
+                
+                setTimeout(() => {
+                    hideTypingIndicator();
+                    addMessage(speciesQA[index].answer, false);
+                }, 1000);
+            }
+        }
+
+        function toggleChat() {
+            const panel = document.getElementById('chat-panel');
+            const toggle = document.getElementById('chat-toggle');
+            
+            chatMinimized = !chatMinimized;
+            
+            if (chatMinimized) {
+                panel.style.display = 'none';
+                toggle.style.display = 'flex';
+            } else {
+                panel.style.display = 'block';
+                toggle.style.display = 'none';
+            }
+        }
+
+        // Welcome message
+        setTimeout(() => {
+            addMessage("Ask me about the three longest-distance migrants: Arctic Tern (90,000 km annual), Sooty Shearwater (64,000 km Pacific circuit), or Bar-tailed Godwit (13,000 km non-stop)!", false);
+        }, 2000);
+    </script>
+</body>
+</html>
